@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Orders &amp; Delivery — QuickBite</title><link rel="stylesheet" href="styles.css" /></head>
+<body>
+  <header class="navbar" id="navbar"></header>
+  <main class="centered-wide">
+    <div class="card">
+      <h1>Your Orders &amp; Delivery Status</h1>
+      <div id="ordersBox" style="margin-top:16px;"></div>
+    </div>
+  </main>
+  <script src="app.js"></script>
+  <script>
+    const session = requireAuth();
+    if (session) { renderNavbar("orders"); loadOrders(); }
+    async function loadOrders() {
+      const d = await api(`${URLS.orders}/orders/${session.userId}`);
+      if (!d.orders.length) { ordersBox.innerHTML = `<p class="muted">No orders yet.</p>`; return; }
+      const cards = await Promise.all(d.orders.slice().reverse().map(async o => {
+        let del = { status: "Preparing", driver: "Ravi K.", eta_min: 25 };
+        try { del = await api(`${URLS.delivery}/deliveries/${o.order_id}`); } catch {}
+        return `
+          <div class="list-item" style="flex-direction:column;align-items:flex-start;">
+            <div class="row" style="width:100%;justify-content:space-between;">
+              <strong>Order ${o.order_id} ($${o.total})</strong>
+              <span class="pill">${del.status} • Driver: ${del.driver}</span>
+            </div>
+            <div class="muted">${o.items.map(i => `${i.name} ×${i.quantity}`).join(", ")}</div>
+            <button class="secondary sm" onclick="advance('${o.order_id}')">Mark Out for Delivery</button>
+          </div>`;
+      }));
+      ordersBox.innerHTML = cards.join("");
+    }
+    async function advance(oid) {
+      await api(`${URLS.delivery}/deliveries/${oid}/status`, { method: "PUT", body: JSON.stringify({ status: "Out for Delivery" }) });
+      await loadOrders();
+      toast(`Updated ${oid} status!`);
+    }
+  </script>
+</body></html>

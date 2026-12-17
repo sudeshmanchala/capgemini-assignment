@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Notifications — QuickBite</title><link rel="stylesheet" href="styles.css" /></head>
+<body>
+  <header class="navbar" id="navbar"></header>
+  <main class="centered-wide">
+    <div class="card"><h1>Notifications</h1><div id="notifBox" style="margin-top:14px;"></div></div>
+  </main>
+  <script src="app.js"></script>
+  <script>
+    const session = requireAuth();
+    if (session) { renderNavbar("notifications"); loadNotifs(); }
+    async function loadNotifs() {
+      const d = await api(`${URLS.notifs}/notifications/${session.userId}`);
+      notifBox.innerHTML = d.notifications.slice().reverse().map(n => `<div class="list-item" style="flex-direction:column;align-items:flex-start;"><strong>${n.title}</strong><span class="muted">${n.message}</span></div>`).join("") || `<p class="muted">No notifications.</p>`;
+    }
+  </script>
+</body></html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Restaurants — QuickBite</title><link rel="stylesheet" href="styles.css" /></head>
+<body>
+  <header class="navbar" id="navbar"></header>
+  <main class="container">
+    <section class="card">
+      <div class="row">
+        <input id="q" placeholder="Search restaurants or dishes..." style="flex:1;margin-bottom:0;" />
+        <select id="cuisine" style="max-width:180px;margin-bottom:0;">
+          <option value="">All Cuisines</option><option value="Indian">Indian</option><option value="Italian">Italian</option><option value="Chinese">Chinese</option><option value="Fast Food">Fast Food</option>
+        </select>
+        <button onclick="doSearch()">Search</button>
+        <button class="secondary" onclick="loadAll()">Reset</button>
+      </div>
+    </section>
+    <section><h2>Restaurants</h2><div class="grid-3" id="restGrid"></div></section>
+    <section><h2>Menu Items</h2><div class="grid-3" id="menuGrid"></div></section>
+  </main>
+  <script src="app.js"></script>
+  <script>
+    const session = requireAuth();
+    if (session) { renderNavbar("restaurants"); loadAll(); }
+    async function loadAll() {
+      const [rData, mData] = await Promise.all([api(`${URLS.restaurants}/restaurants`), api(`${URLS.menu}/items`)]);
+      renderRests(rData.restaurants); renderMenu(mData.items);
+    }
+    async function doSearch() {
+      const p = new URLSearchParams();
+      if (q.value.trim()) p.set("q", q.value.trim());
+      if (cuisine.value) p.set("cuisine", cuisine.value);
+      const d = await api(`${URLS.search}/search?${p.toString()}`);
+      renderRests(d.restaurants); renderMenu(d.items);
+    }
+    function renderRests(list) {
+      restGrid.innerHTML = list.map(r => `
+        <div class="card">
+          <strong>${r.name}</strong>
+          <p class="muted">${r.cuisine} • ${r.rating} ★ • ${r.eta_min} min</p>
+          <div class="row" style="margin-top:10px;">
+            <button class="sm" onclick="filterMenu('${r.restaurant_id}')">View Menu</button>
+            <a href="reviews.html?rest=${r.restaurant_id}" class="btn secondary sm">Reviews</a>
+          </div>
+        </div>`).join("");
+    }
+    async function filterMenu(rid) {
+      const d = await api(`${URLS.menu}/items?restaurant_id=${rid}`);
+      renderMenu(d.items);
+    }
+    function renderMenu(items) {
+      menuGrid.innerHTML = items.map(i => `
+        <div class="card">
+          <strong>${i.name}</strong>
+          <p class="muted">$${i.price} • ${i.is_veg ? "Veg" : "Non-Veg"}</p>
+          <button class="sm" style="margin-top:10px;" onclick="addCart('${i.item_id}', '${i.name}')">+ Add to Cart</button>
+        </div>`).join("");
+    }
+    async function addCart(itemId, name) {
+      await api(`${URLS.cart}/cart/add`, { method: "POST", body: JSON.stringify({ user_id: session.userId, item_id: itemId, quantity: 1 }) });
+      toast(`Added ${name} to cart!`);
+    }
+  </script>
+</body></html>

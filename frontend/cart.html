@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Cart &amp; Checkout — QuickBite</title><link rel="stylesheet" href="styles.css" /></head>
+<body>
+  <header class="navbar" id="navbar"></header>
+  <main class="centered-wide">
+    <div class="card">
+      <h1>Your Cart</h1>
+      <div id="cartBox" style="margin:14px 0;"></div>
+      <p id="totalText" style="font-size:1.1rem;font-weight:700;margin-bottom:14px;"></p>
+      <div class="row" style="margin-bottom:16px;">
+        <input id="couponCode" placeholder="Coupon (SAVE20 or WELCOME10)" style="flex:1;margin-bottom:0;" />
+        <button class="secondary" onclick="applyCoupon()">Apply Coupon</button>
+      </div>
+      <div class="row">
+        <button onclick="checkout()">Place Order &amp; Pay</button>
+        <button class="secondary" onclick="clearCart()">Clear Cart</button>
+      </div>
+    </div>
+  </main>
+  <script src="app.js"></script>
+  <script>
+    const session = requireAuth();
+    let subtotal = 0;
+    if (session) { renderNavbar("cart"); loadCart(); }
+    async function loadCart() {
+      const d = await api(`${URLS.cart}/cart/${session.userId}`);
+      subtotal = d.subtotal;
+      cartBox.innerHTML = d.items.length
+        ? d.items.map(i => `<div class="list-item"><span>${i.name} × ${i.quantity}</span><span>$${(i.price * i.quantity).toFixed(2)}</span></div>`).join("")
+        : `<p class="muted">Cart is empty. Add dishes from Restaurants!</p>`;
+      totalText.textContent = `Subtotal: $${subtotal.toFixed(2)}`;
+    }
+    async function applyCoupon() {
+      try {
+        const d = await api(`${URLS.coupons}/coupons/apply`, { method: "POST", body: JSON.stringify({ code: couponCode.value.trim(), subtotal }) });
+        totalText.textContent = `Subtotal: $${subtotal.toFixed(2)} | Discount: -$${d.discount} | Final: $${d.final_total}`;
+        toast(`Coupon ${d.code} applied!`);
+      } catch (e) { toast(e.message, true); }
+    }
+    async function checkout() {
+      try {
+        const o = await api(`${URLS.orders}/orders`, { method: "POST", body: JSON.stringify({ user_id: session.userId, coupon_code: couponCode.value.trim() || null }) });
+        toast(`Order ${o.order_id} placed!`);
+        setTimeout(() => { window.location.href = "orders.html"; }, 700);
+      } catch (e) { toast(e.message, true); }
+    }
+    async function clearCart() { await api(`${URLS.cart}/cart/${session.userId}`, { method: "DELETE" }); loadCart(); }
+  </script>
+</body></html>

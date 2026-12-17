@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Reviews — QuickBite</title><link rel="stylesheet" href="styles.css" /></head>
+<body>
+  <header class="navbar" id="navbar"></header>
+  <main class="centered-wide">
+    <div class="card">
+      <h1>Restaurant Reviews</h1>
+      <div class="row" style="margin:14px 0;">
+        <select id="restSel" onchange="loadReviews()" style="flex:1;margin-bottom:0;"></select>
+        <select id="ratingSel" style="width:100px;margin-bottom:0;"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
+      </div>
+      <div class="row" style="margin-bottom:16px;">
+        <input id="comment" placeholder="Write a review..." style="flex:1;margin-bottom:0;" />
+        <button onclick="postReview()">Post</button>
+      </div>
+      <p class="muted" id="avgText" style="margin-bottom:10px;"></p>
+      <div id="revBox"></div>
+    </div>
+  </main>
+  <script src="app.js"></script>
+  <script>
+    const session = requireAuth();
+    if (session) { renderNavbar("reviews"); init(); }
+    async function init() {
+      const d = await api(`${URLS.restaurants}/restaurants`);
+      restSel.innerHTML = d.restaurants.map(r => `<option value="${r.restaurant_id}">${r.name}</option>`).join("");
+      const pre = new URLSearchParams(location.search).get("rest");
+      if (pre) restSel.value = pre;
+      loadReviews();
+    }
+    async function loadReviews() {
+      const d = await api(`${URLS.reviews}/reviews/restaurant/${restSel.value}`);
+      avgText.innerHTML = `Average: <strong>${d.average_rating} ★</strong>`;
+      revBox.innerHTML = d.reviews.map(r => `<div class="list-item"><span><strong>${r.user_id}</strong>: ${r.comment}</span><span>${r.rating} ★</span></div>`).join("") || `<p class="muted">No reviews yet.</p>`;
+    }
+    async function postReview() {
+      if (!comment.value.trim()) return;
+      await api(`${URLS.reviews}/reviews`, { method: "POST", body: JSON.stringify({ restaurant_id: restSel.value, user_id: session.userId, rating: Number(ratingSel.value), comment: comment.value.trim() }) });
+      comment.value = ""; loadReviews(); toast("Review posted!");
+    }
+  </script>
+</body></html>

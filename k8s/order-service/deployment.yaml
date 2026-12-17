@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  namespace: quickbite
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      labels:
+        app: order-service
+    spec:
+      containers:
+        - name: order-service
+          image: DOCKERHUB_USER_PLACEHOLDER/qb-order-service:1.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8008
+          env:
+            - name: CART_SERVICE_URL
+              value: "http://cart-service:8006"
+            - name: COUPON_SERVICE_URL
+              value: "http://coupon-service:8007"
+            - name: PAYMENT_SERVICE_URL
+              value: "http://payment-service:8009"
+            - name: DELIVERY_SERVICE_URL
+              value: "http://delivery-service:8010"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
